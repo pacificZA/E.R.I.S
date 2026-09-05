@@ -9,7 +9,7 @@ To use it you need to have [python and pip installed](https://www.python.org/dow
 Then you need to [download ollama](https://ollama.com/download) (it's the app used to download the ai models)
 
 Then to start it do: ```pip install -r requirements.txt``` to install every needed library (it can take a little while if you don't have any of them).
-Afterwards to install the AIs you want either do ```ollama pull [AI MODEL]``` or let the programm install it itself
+Afterwards to install the AIs you want either do ```ollama pull [AI MODEL]``` or let the program install it itself
 
 ## Customization
 
