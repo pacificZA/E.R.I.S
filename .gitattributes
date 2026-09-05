@@ -1,0 +1,2 @@
+ressources/voice/en_US-lessac-high.onnx filter=lfs diff=lfs merge=lfs -text
+ressources/voice/fr_FR-siwis-medium.onnx filter=lfs diff=lfs merge=lfs -text
