@@ -23,7 +23,7 @@ You can change quite a few things in the **PARAMS** section in the main.py file 
 - max context so the ai remember more messages to modify the response according to the need.
 - the wake model (it's the name of the .onnx file in *ressources/model*) you can train your own to get a custom wake word [here](https://colab.research.google.com/github/arcosoph/nanowakeword/blob/main/notebooks/Train_Your_First_Wake_Word_Model.ipynb?model_type=dnn)
 - The wake sensibility is pretty self-explanatory (the closer to 0, the more sensitive it gets)
-- AI agent to change how performant the AI is (made to be used with either gemma4:e2b or more powerful version but you can try other if you want)
+- AI agent to change how performant the AI is (made to be used with either gemma4:e2b or more powerful version but you can try SmolLM3-3B if you don't have a powerful enough computer)
 - Whisper model to change the performance and size of the speech to text converter (more efficient means more ressources is needed)
 
 Once everything is set-up properly make sure ollama is opened, then you can start it by doing: ```python main.py```
