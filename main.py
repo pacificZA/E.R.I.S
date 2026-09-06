@@ -31,8 +31,8 @@ MAX_CONTEXT = 20 # include both user, assistant, tools and system messages in th
 WAKE_MODEL = "eris_v1" # name of the model in ressources/model/ folder. You can train your own model with nanowakeword and put it in this folder to get a custom wake word detector.
 WAKE_SENSIBILITY = 0.95 # make the model more or less sensitive to the wake word (closer to 1 is less sensitive). 0.95 is a good compromise between false positives and false negatives.
 
-AI_AGENT = "qwen3:1.7b" 
-# ^^^^ SmolLM3-3B || qwen3:1.7b || qwen3.5:4b || depending of your VRAM and the performance you want. From left to right: worst/less performance required to best/more performance required.
+AI_AGENT = "gemma4:e2b" 
+# ^^^^ SmolLM3-3B || gemma4:e2b || gemma4:e4b or even higher depending of your VRAM and the performance you want. From left to right: worst/less performance required to best/more performance required.
 WHISPER_MODEL = "turbo"
 # ^^^^ tiny: 1GB Vram 10x speed, base: 1GB Vram 7x speed , small: 2GB Vram 4x speed, medium: 5GB Vram 2x speed, large: 10GB Vram 1x speed, turbo: 6GB Vram 8x speed
 
@@ -74,11 +74,31 @@ playback_finished = threading.Event()
 playback_finished.set()
 audio_lock = threading.Lock()
 
-tts_streams = [
-    TextToAudioStream(PiperEngine(piper_path="./ressources/piper/piper.exe", voice=VOICES["fr"])),
-    TextToAudioStream(PiperEngine(piper_path="./ressources/piper/piper.exe", voice=VOICES["fr"])),
+p_audio = pyaudio.PyAudio()
+
+engines = [
+    PiperEngine(piper_path="./ressources/piper/piper.exe", voice=VOICES["fr"]),
+    PiperEngine(piper_path="./ressources/piper/piper.exe", voice=VOICES["fr"]),
 ]
+tts_streams = [TextToAudioStream(e) for e in engines]
 current_stream_index = 0
+
+output_stream = None
+output_stream_lock = threading.Lock()
+current_output_format = None
+
+def ensure_output_stream(engine):
+    global output_stream, current_output_format
+
+    fmt, channels, rate = engine.get_stream_info()
+
+    if output_stream is None or (fmt, channels, rate) != current_output_format:
+        with output_stream_lock:
+            if output_stream is not None:
+                output_stream.stop_stream()
+                output_stream.close()
+            output_stream = p_audio.open(format=fmt, channels=channels, rate=rate, output=True)
+            current_output_format = (fmt, channels, rate)
 
 def get_current_stream():
     return tts_streams[current_stream_index]
@@ -127,6 +147,7 @@ async def ask_ai(question: str):
     added_context = False
 
     my_stream = switch_stream()  # on bascule sur l'instance "propre" AVANT de commencer
+    my_engine = engines[current_stream_index]
 
     messages = [{"role": "system", "content": GLOBAL_PROMPT}]
     messages.extend(context)
@@ -152,7 +173,7 @@ async def ask_ai(question: str):
                     messages.append({"role": "tool", "content": result})
 
         print("\nAI > ", end="", flush=True)
-        response_text = await asyncio.to_thread(_stream_and_speak, messages, my_stream)
+        response_text = await asyncio.to_thread(_stream_and_speak, messages, my_stream, my_engine)
         print()
 
         context.append({"role": "user", "content": question})
@@ -175,10 +196,18 @@ async def ask_ai(question: str):
     except Exception as e:
         debug(f"\n\n[Erreur Ollama] {e}")        
 
-def _stream_and_speak(messages: list, my_stream) -> str:
+def _stream_and_speak(messages: list, my_stream, engine) -> str:
     playback_finished.clear()
     interrupt_flag.clear()
     response_text = ""
+
+    ensure_output_stream(engine)
+
+    def on_audio_chunk(chunk):
+        if interrupt_flag.is_set():
+            return
+        with output_stream_lock:
+            output_stream.write(chunk)
 
     try:
         stream = ollama_sync_client.chat(model=AI_AGENT, messages=messages, stream=True)
@@ -196,7 +225,7 @@ def _stream_and_speak(messages: list, my_stream) -> str:
                 yield content
 
         my_stream.feed(text_chunks())
-        my_stream.play()
+        my_stream.play(muted=True, on_audio_chunk=on_audio_chunk)
 
     except Exception as e:
         debug(f"[Erreur _stream_and_speak] {e}")
@@ -212,15 +241,6 @@ async def cancel_ai_response():
     if response_task is not None and not response_task.done():
         debug("Annulation de la réponse IA...")
         interrupt_flag.set()
-
-        def _stop():
-            with audio_lock:
-                get_current_stream().stop()
-
-        try:
-            await asyncio.to_thread(_stop)
-        except Exception:
-            pass
 
         response_task.cancel()  # on n'attend plus playback_finished : on part sur une autre instance de toute façon
         try:
@@ -247,24 +267,22 @@ async def main():
 
     interpreter = NanoInterpreter.load_model(f"./ressources/model/{WAKE_MODEL}.onnx")
 
-    p = pyaudio.PyAudio()
-
     input_device = INPUT_DEVICE
     if input_device == 0:
         print("\n=== Périphériques audio disponibles ===")
 
-        for i in range(p.get_device_count()):
-            info = p.get_device_info_by_index(i)
+        for i in range(p_audio.get_device_count()):
+            info = p_audio.get_device_info_by_index(i)
             print(f"[{i}] {info['name']} | Entrées: {info['maxInputChannels']} | Sorties: {info['maxOutputChannels']} | Sample rate: {info['defaultSampleRate']}")
 
-        default_input = p.get_default_input_device_info()
+        default_input = p_audio.get_default_input_device_info()
         print("\n=== Entrée par défaut ===")
         print(f"Index : {default_input['index']}")
         print(f"Nom   : {default_input['name']}")
 
         input_device = int(input("Use which Entry ?\n> "))
 
-    stream = p.open(
+    stream = p_audio.open(
         format=FORMAT,
         channels=CHANNELS,
         rate=RATE,
@@ -316,7 +334,7 @@ async def main():
                 def set_voice(lang: str):
                     voice = VOICES.get(lang, VOICES["en"])  # fallback sur l'anglais si langue inconnue
                     next_index = 1 - current_stream_index
-                    tts_streams[next_index].engine.set_voice(voice)
+                    engines[next_index].set_voice(voice)
 
                 if transcribed_text:
                     set_voice(detected_language)
@@ -334,7 +352,10 @@ async def main():
         await cancel_ai_response()
         stream.stop_stream()
         stream.close()
-        p.terminate()
+        if output_stream is not None:
+            output_stream.stop_stream()
+            output_stream.close()
+        p_audio.terminate()
 
 if __name__ == "__main__":
     asyncio.run(main())
