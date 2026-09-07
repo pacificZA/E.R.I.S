@@ -4,7 +4,7 @@ It's a voice controlled AI made to be able to respond to question, search things
 It's name stand for "Entité de Raisonnement Intelligent Synthétique" or "Synthetic Intelligent Reasoning Entity" in english.
 
 ## Installing 
-To use it you need to have [python and pip installed](https://www.python.org/downloads/) (recommend python 3.13 and latest version of pip)
+To use it you need to have [python and pip installed](https://www.python.org/downloads/) (needed python 3.13 and latest version of pip)
 
 Then you need to [download ollama](https://ollama.com/download) (it's the app used to download the ai models)
 
