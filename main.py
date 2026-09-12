@@ -1,4 +1,4 @@
-import whisper, pyaudio, numpy as np, asyncio, os, threading, faulthandler, json
+import whisper, pyaudio, numpy as np, asyncio, os, threading, faulthandler, subprocess, json
 from datetime import datetime
 from ollama import AsyncClient, Client
 from nanowakeword import NanoInterpreter
@@ -48,6 +48,22 @@ VOICES = {
         config_file="./ressources/voice/en_US-lessac-high.onnx.json",
     )
 }
+
+file = f"./ressources/AIs"
+
+if not os.path.exists(file):
+    with open(file, "w") as f:
+        f.write("")
+
+with open(file) as f:
+    if not AI_AGENT in f.read():
+        try:
+            subprocess.run(["ollama", "pull", AI_AGENT], check=True)
+            f.write(f"{AI_AGENT}\n")
+
+        except subprocess.CalledProcessError:
+            print("Error: Couldn't download the AI agent, please try again later or with another agent.")
+            exit(1)
 
 def debug(text):
     """Affiche un message de debug avec l'heure."""
