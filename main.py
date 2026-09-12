@@ -1,4 +1,4 @@
-import whisper, pyaudio, numpy as np, asyncio, os, threading, faulthandler
+import whisper, pyaudio, numpy as np, asyncio, os, threading, faulthandler, json
 from datetime import datetime
 from ollama import AsyncClient, Client
 from nanowakeword import NanoInterpreter
@@ -109,7 +109,6 @@ def switch_stream():
     return tts_streams[current_stream_index]
 
 def web_search(query: str) -> str:
-
     try:
         results = DDGS().text(query, max_results=5, region="fr-fr")
 
@@ -118,27 +117,44 @@ def web_search(query: str) -> str:
         return "\n\n".join(f"- {r["title"]}: {r["body"]}" for r in results)
     
     except Exception as e:
-        return f"Erreur lors de la recherche : {e}"
+        return f"Erreur lors de la recherche: {e}"
 
-TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": "web_search",
-            "description": "Recherche des informations actuelles ou récentes sur internet (météo, actualités, faits récents, etc.)",
-            "parameters": {
-                "type": "object",
-                "properties": {
-                    "query": {"type": "string", "description": "La requête de recherche"}
-                },
-                "required": ["query"]
-            }
-        }   
-    },
-]
+def read_file(name: str) -> str:
+    try:
+        with open(os.path.join(SAFE_ROOT), name) as f:
+            return f.read()
+
+    except FileNotFoundError:
+        return f"Le fichier {name}, n'existe pas."
+
+    except Exception as e:
+        return f"Erreur lors de la lecture: {e}"
+
+def create_file(name: str, text: str) -> str:
+    path = os.path.join(SAFE_ROOT, name)
+
+    if os.path.exists(path):
+        return "Le fichier existe déjà."
+
+    try:
+        with open(path, "w") as f:
+            f.write(text)
+
+        return "Fichier écris avec succès." 
+
+    except PermissionError:
+        return "Accès refusé: permission insufisante."
+
+    except Exception as e:
+        return f"Erreur lors de l'écriture: {e}"
+    
+with open("ressources/tools.json", "r") as f:
+    TOOLS = json.load(f)
 
 AVAILABLE_FUNCTIONS = {
-    "web_search": web_search
+    "web_search": web_search,
+    "read_file": read_file,
+    "create_file": create_file,
 }
 
 async def ask_ai(question: str):

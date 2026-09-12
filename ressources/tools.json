@@ -1,0 +1,45 @@
+[
+    {
+        "type": "function",
+        "function": {
+            "name": "web_search",
+            "description": "Recherche des informations actuelles ou récentes sur internet (météo, actualités, faits récents, etc.)",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "La requête de recherche"}
+                },
+                "required": ["query"]
+            }
+        }   
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Lis le contenu d'un fichier",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Le nom du fichier a lire (dois inclure l'extension eg: texte.txt)."}
+                },
+                "required": ["name"]
+            }
+        }
+    },
+    {
+            "type": "function",
+            "function": {
+                "name": "create_file",
+                "description": "Créer un fichier et écris dedans.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string", "description": "Le nom du fichier a créer (dois inclure l'extension eg: texte.txt)."},
+                        "text": {"type": "string", "description": "Le contenu a écrire dans le fichier."}
+                    },
+                    "required": ["name", "text"]
+                }
+            }
+        }
+]
