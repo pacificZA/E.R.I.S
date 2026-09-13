@@ -62,7 +62,7 @@ with open(file) as f:
             f.write(f"{AI_AGENT}\n")
 
         except subprocess.CalledProcessError:
-            print("Error: Couldn't download the AI agent, please try again later or with another agent.")
+            print("Error: Couldn't download the AI agent, please make sure you downloaded ollama and try again later or with another agent.")
             exit(1)
 
 def debug(text):
@@ -161,10 +161,13 @@ def create_file(name: str, text: str) -> str:
     except PermissionError:
         return "Accès refusé: permission insufisante."
 
+    except FileExistsError:
+        return f"Un fichier nommé {name} existe déjà."
+
     except Exception as e:
         return f"Erreur lors de l'écriture: {e}"
     
-with open("ressources/tools.json", "r") as f:
+with open("./ressources/tools.json", "r") as f:
     TOOLS = json.load(f)
 
 AVAILABLE_FUNCTIONS = {
