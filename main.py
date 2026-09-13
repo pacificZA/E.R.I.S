@@ -167,6 +167,14 @@ def create_file(name: str, text: str) -> str:
     except Exception as e:
         return f"Erreur lors de l'écriture: {e}"
     
+def clear_context() -> str:
+    global context
+    context = []
+
+    if len(context) > 0:
+        return "Le contexte n'a pas pu être supprimé."
+    return "Le contexte a bien été supprimé."
+
 with open("./ressources/tools.json", "r") as f:
     TOOLS = json.load(f)
 
@@ -174,6 +182,7 @@ AVAILABLE_FUNCTIONS = {
     "web_search": web_search,
     "read_file": read_file,
     "create_file": create_file,
+    "clear_context": clear_context,
 }
 
 async def ask_ai(question: str):

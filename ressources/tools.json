@@ -28,18 +28,26 @@
         }
     },
     {
-            "type": "function",
-            "function": {
-                "name": "create_file",
-                "description": "Créer un fichier et écris dedans.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "name": {"type": "string", "description": "Le nom du fichier a créer (dois inclure l'extension eg: texte.txt)."},
-                        "text": {"type": "string", "description": "Le contenu a écrire dans le fichier."}
-                    },
-                    "required": ["name", "text"]
-                }
+        "type": "function",
+        "function": {
+            "name": "create_file",
+            "description": "Créer un fichier et écris dedans.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string", "description": "Le nom du fichier a créer (dois inclure l'extension eg: texte.txt)."},
+                    "text": {"type": "string", "description": "Le contenu a écrire dans le fichier."}
+                },
+                "required": ["name", "text"]
             }
         }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "clear_context",
+            "description": "Supprime le contexte des messages.",
+            "parameters": null
+        }
+    }
 ]
