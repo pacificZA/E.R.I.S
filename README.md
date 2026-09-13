@@ -27,3 +27,9 @@ You can change quite a few things in the **PARAMS** section in the main.py file 
 - Whisper model to change the performance and size of the speech to text converter (more efficient means more ressources is needed)
 
 Once everything is set-up properly make sure ollama is opened, then you can start it by doing: ```python main.py```
+
+## Performance indication
+
+If you don't have a powerful enough computer to run the main script even after changing params but you still want to use E.R.I.S you can do ```python budget.py```
+(you'll need to change the parals for that file too *it's not global*)
+this file uses libs that are way more performance friendly **but** it uses a google api for the speech recognition so you need to be connected and it's less private, the voice is also more robotic and less pleasing.

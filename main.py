@@ -23,7 +23,7 @@ CHANNELS = 1                # AUDIO PARAMS
 RATE = 16000                # do not change these values unless you know what you are doing.
 CHUNK = 1280                #
 
-INPUT_DEVICE = 2
+INPUT_DEVICE = 2 # If 0, it will asks at startup
 
 COMMAND_DURATION = 10 # time in seconds to record after the wake word is detected
 MAX_CONTEXT = 20 # include both user, assistant, tools and system messages in the context. So always put it more than you want it to remember.
