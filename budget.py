@@ -1,4 +1,4 @@
-import speech_recognition as sr, pyttsx3, pyaudio, numpy as np, asyncio, os, threading, subprocess, json
+import speech_recognition as sr, pyttsx3, pyaudio, numpy as np, asyncio, threading, subprocess, json
 from datetime import datetime
 from ollama import AsyncClient, Client
 from nanowakeword import NanoInterpreter
@@ -10,12 +10,12 @@ from pathlib import Path
 # CONFIG
 # ============================================================
 
-DEBUG = False
+DEBUG = False # set to True to see debug messages in the console. It will also show the raw text of the AI's response before it is spoken.
 
 SAFE_ROOT = Path(__file__).resolve().parent / "accessible"  # The folder where the AI is allowed to read/write files. It will not be able to access files outside this folder. (for security reasons)
 
-with open(os.path.join(SAFE_ROOT, "global_prompt.txt"), "r", encoding="utf-8") as f:
-    GLOBAL_PROMPT = f.read().strip()
+with (SAFE_ROOT / "global_prompt.txt").open("r", encoding="utf-8") as f:
+    GLOBAL_PROMPT = f.read().strip() # Either change the content of this file or change the path to another text file to change the AI's personality and behavior.
 
 FORMAT = pyaudio.paInt16    #
 CHANNELS = 1                # AUDIO PARAMS
@@ -24,8 +24,9 @@ CHUNK = 1280                #
 
 INPUT_DEVICE = 0 # If 0, it will asks at startup
 
-COMMAND_DURATION = 10  # time in seconds to record after the wake word is detected
-MAX_CONTEXT = 20       # include both user, assistant, tools and system messages in the context. So always put it more than you want it to remember.
+COMMAND_DURATION = 10 # time in seconds to record after the wake word is detected
+MAX_CONTEXT = 20 # include both user, assistant, tools and system messages in the context. So always put it more than you want it to remember.
+SAVE_CONTEXT = True # set to False to not save the context between sessions it's saved in the file "ressources/context.json". If you want to clear the context, just delete this file.
 
 WAKE_MODEL = "eris_v1" # name of the model in ressources/model/ folder. You can train your own model with nanowakeword and put it in this folder to get a custom wake word detector.
 WAKE_SENSIBILITY = 0.95 # make the model more or less sensitive to the wake word (closer to 1 is less sensitive). 0.95 is a good compromise between false positives and false negatives.
@@ -45,13 +46,13 @@ VOICE_KEYWORDS = {
 
 # ============================================================
 
-file = f"./ressources/AIs"
+file = Path("./ressources/AIs")
 
-if not os.path.exists(file):
-    with open(file, "w") as f:
+if not file.exists():
+    with file.open("w") as f:
         f.write("")
 
-with open(file) as f:
+with file.open() as f:
     if not AI_AGENT in f.read():
         try:
             subprocess.run(["ollama", "pull", AI_AGENT], check=True)
@@ -133,6 +134,7 @@ def speak(text: str):
     finally:
         speaking_finished.set()
 
+# from here, return in French 'cause why not x)
 def web_search(query: str) -> str:
     try:
         results = DDGS().text(query, max_results=5, region="fr-fr")
@@ -146,7 +148,7 @@ def web_search(query: str) -> str:
 
 def read_file(name: str) -> str:
     try:
-        with open(os.path.join(SAFE_ROOT, name)) as f:
+        with (SAFE_ROOT / name).open() as f:
             return f.read()
 
     except FileNotFoundError:
@@ -156,9 +158,9 @@ def read_file(name: str) -> str:
         return f"Erreur lors de la lecture: {e}"
 
 def create_file(name: str, text: str) -> str:
-    path = os.path.join(SAFE_ROOT, name)
+    path = SAFE_ROOT / name
 
-    if os.path.exists(path):
+    if path.exists():
         return "Le fichier existe déjà."
 
     try:
@@ -171,6 +173,7 @@ def create_file(name: str, text: str) -> str:
         return "Accès refusé: permission insufisante."
 
     except FileExistsError:
+        # might happen if the file was created between the check and the write for some reason
         return f"Un fichier nommé {name} existe déjà."
 
     except Exception as e:
@@ -188,6 +191,7 @@ with open("./ressources/tools.json", "r") as f:
     TOOLS = json.load(f)
 
 AVAILABLE_FUNCTIONS = {
+    # all str return 'cause it's for the AI to read put here if you wanna add more tools just make sure to add in tools.json with the same name as here
     "web_search": web_search,
     "read_file": read_file,
     "create_file": create_file,
@@ -206,7 +210,7 @@ async def ask_ai(question: str):
     print(messages)
 
     try:
-        # appel silencieux pour savoir si l'IA veut appeler un outil, avant de commencer à streamer la réponse
+        # silent request to know if the AI wants to call a tool and add it to the context, before starting to stream the response
         response = await ollama_client.chat(model=AI_AGENT, messages=messages, tools=TOOLS)
 
         if response["message"].get("tool_calls"):
@@ -235,7 +239,7 @@ async def ask_ai(question: str):
             context = context[-MAX_CONTEXT * 2:]
 
     except asyncio.CancelledError:
-
+        # handle task cancellation by adding it to the context as an interrupted response
         debug("\n\n[Réponse interrompue]")
         if not added_context:
             context.append({"role": "user", "content": question})
@@ -278,7 +282,7 @@ async def cancel_ai_response():
         interrupt_flag.set()
         tts_engine.stop()
 
-        response_task.cancel()
+        response_task.cancel()  # don't wait for it to finish, just cancel it and let the finally block handle the cleanup
         try:
             await response_task
         except asyncio.CancelledError:
@@ -287,6 +291,7 @@ async def cancel_ai_response():
     response_task = None
 
 async def read_audio_chunk(stream):
+    # read a chunk of audio from the stream in a non-blocking way
     loop = asyncio.get_running_loop()
 
     def _read():
@@ -314,18 +319,19 @@ def transcribe(raw_audio: bytes):
 async def main():
     global response_task, context
 
-    interpreter = NanoInterpreter.load_model(f"./ressources/model/{WAKE_MODEL}.onnx")
+    interpreter = NanoInterpreter.load_model(f"./ressources/model/{WAKE_MODEL}.onnx") # and the wake word model for wake word detection
 
     input_device = INPUT_DEVICE
     if input_device == 0:
-        print("\n=== Périphériques audio disponibles ===")
+        # show available audio devices and select one
+        print("\n=== Available Audio Devices ===")
 
         for i in range(p_audio.get_device_count()):
             info = p_audio.get_device_info_by_index(i)
-            print(f"[{i}] {info['name']} | Entrées: {info['maxInputChannels']} | Sorties: {info['maxOutputChannels']} | Sample rate: {info['defaultSampleRate']}")
+            print(f"[{i}] {info['name']} | Input: {info['maxInputChannels']} | Output: {info['maxOutputChannels']} | Sample rate: {info['defaultSampleRate']}")
 
         default_input = p_audio.get_default_input_device_info()
-        print("\n=== Entrée par défaut ===")
+        print("\n=== Default Input ===")
         print(f"Index : {default_input['index']}")
         print(f"Nom   : {default_input['name']}")
 
@@ -340,9 +346,14 @@ async def main():
         input_device_index=input_device,
     )
 
-    context = []
+    context_path = Path("ressources/context.json")
+    if SAVE_CONTEXT and context_path.exists():
+        with context_path.open("r", encoding="utf-8") as f:
+            context = json.load(f)
+    else:
+        context = []
 
-    print(f"\nReady! The wake word is Eris.")
+    print(f"\nReady! The wake word is Eris.") # change if you trained your own model with nanowakeword and put it in ressources/model/ folder
 
     try:
         while True:
@@ -352,15 +363,18 @@ async def main():
             prediction = interpreter.predict(audio_int16)
             probability = prediction[WAKE_MODEL]
 
+            #debug(f"prediction = {probability}") # uncomment this line to see the wake word detection probability in the console. It can help you adjust the WAKE_SENSIBILITY value if needed.
+
             if probability > WAKE_SENSIBILITY:
 
+                # cancel any ongoing AI response before starting a new one
                 if response_task is not None and not response_task.done():
                     await cancel_ai_response()
 
                 print("\nWake word detected!")
                 playsound("./ressources/activation.mp3", False)
 
-                command_chunks = int((RATE / CHUNK) * COMMAND_DURATION)
+                command_chunks = int((RATE / CHUNK) * COMMAND_DURATION) # tbh I don't really remember why it works but it does
                 frames = []
 
                 for _ in range(command_chunks):
@@ -379,15 +393,20 @@ async def main():
                     set_voice(detected_language)
                     response_task = asyncio.create_task(ask_ai(transcribed_text))
                 else:
-                    debug("Aucun texte transcrit, commande ignorée.")
+                    debug("No text transcribed, command ignored.")
 
                 interpreter.reset()
-                print(f"\nReady! The wake word is Eris")
+                print(f"\nReady! The wake word is Eris") # same here
 
     except KeyboardInterrupt:
         print("\nStopping application")
 
     finally:
+        # cleanup
+        if SAVE_CONTEXT:
+            with context_path.open("w", encoding="utf-8") as f:
+                json.dump(context, f, ensure_ascii=False, indent=4)
+
         await cancel_ai_response()
         stream.stop_stream()
         stream.close()
