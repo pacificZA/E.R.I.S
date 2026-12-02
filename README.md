@@ -31,5 +31,5 @@ Once everything is set-up properly make sure ollama is opened, then you can star
 ## Performance indication
 
 If you don't have a powerful enough computer to run the main script even after changing params but you still want to use E.R.I.S you can do ```python budget.py```
-(you'll need to change the parals for that file too *it's not global*)
+(you'll need to change the params for that file too *it's not global*)
 this file uses libs that are way more performance friendly **but** it uses a google api for the speech recognition so you need to be connected and it's less private, the voice is also more robotic and less pleasing.
